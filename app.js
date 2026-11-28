@@ -75,15 +75,14 @@
       <section class="hero">
         <div>
           <p class="eyebrow">YURISMA · 실전수능 어휘</p>
-          <h1>27학년도 수능<br>단어 연습</h1>
-          <p class="hero-copy">시험 문항별 단어 리스트로 풀어보는 객관식 퀴즈입니다.<br>문장과 뜻 단서를 함께 읽고, 정답 하나를 골라보세요.</p>
+          <h1>오성호 영어 - 27학년도 수능 단어 연습</h1>
+          <p class="hero-copy">시험 문항별 단어 리스트로 풀어보는 객관식 퀴즈입니다. 문장과 뜻 단서를 함께 읽고, 정답 하나를 골라보세요.</p>
         </div>
         <div class="hero-stat"><strong>${done}<small> / ${totalQuestions}</small></strong><span>푼 문제 · 오답 ${missed}개</span></div>
       </section>
       <section aria-labelledby="module-title">
         <div class="section-heading">
-          <div><h2 id="module-title">문항별 단어 리스트</h2><p>원하는 수능 문항을 선택해 시작하세요.</p></div>
-          <span class="question-count">${modules.length} SETS · ${totalQuestions} QUESTIONS</span>
+          <div><h2 id="module-title">원하는 수능 문항을 선택하세요</h2><p>10 SETS - 141 QUESTIONS</p></div>
         </div>
         <div class="module-grid">
           ${modules.map(m => `
@@ -109,13 +108,13 @@
   function startModule(id) {
     const mod = modules.find(m => m.id === id);
     if (!mod) return;
-    session = { title: mod.title, module: mod, items: prepareItems(mod, mod.items), index: 0, correct: 0, review: false };
+    session = { title: mod.title, module: mod, items: prepareItems(mod, mod.items), index: 0, correct: 0, review: false, reviewMode: '', missedItems: [], attempts: 0 };
     renderQuestion();
   }
   function startAll() {
     const allWords = [...new Map(modules.flatMap(mod => mod.words).map(entry => [entry.word.toLowerCase(), entry])).values()];
     const items = modules.flatMap(mod => prepareItems(mod, mod.items, allWords, true).map(item => ({...item, module:mod})));
-    session = { title: '전체 문항', module: null, items: shuffle(items), index: 0, correct: 0, review: false };
+    session = { title: '전체 문항', module: null, items: shuffle(items), index: 0, correct: 0, review: false, reviewMode: '', missedItems: [], attempts: 0 };
     renderQuestion();
   }
   function startReview() {
@@ -125,7 +124,18 @@
       if (ids.size) items.push(...prepareItems(mod, mod.items.filter(item => ids.has(item.id))).map(item => ({...item,module:mod})));
     });
     if (!items.length) return renderHome();
-    session = { title: '오답 복습', module: null, items: shuffle(items), index: 0, correct: 0, review: true };
+    session = { title: '오답 복습', module: null, items: shuffle(items), index: 0, correct: 0, review: true, reviewMode: 'wrong', missedItems: [], attempts: 0 };
+    renderQuestion();
+  }
+  function startMissedReview() {
+    const source = session?.missedItems.length ? session.missedItems : (session?.reviewSourceItems || []);
+    if (!source.length) return renderResult();
+    const items = source.map(({ item, module }) => ({
+      ...item,
+      choices: shuffle(item.choices),
+      module
+    }));
+    session = { title: '이번 세트의 오답 다시 풀기', module: null, items, index: 0, correct: 0, review: true, reviewMode: 'session', missedItems: [], reviewSourceItems: source, attempts: 0 };
     renderQuestion();
   }
   function currentModule(item) { return item.module || session.module; }
@@ -145,7 +155,7 @@
         <section class="question-card">
           <div class="question-meta"><span class="question-chip">수능 ${mod.id}번 단어</span><span class="question-count">${chosen} / ${count}</span></div>
           <h2>빈칸에 들어갈 알맞은 단어는?</h2>
-          <p class="stem">${escapeHtml(item.stem).replace(/_{4,}/g, '<span class="blank">________</span>')}</p>
+          <p class="stem">${escapeHtml(item.stem).replace(/_{4,}/g, '<span class="blank">_______________</span>')}</p>
           <div class="clue-box"><strong>뜻 단서</strong>${escapeHtml(item.clue)}</div>
           <div class="choices" role="group" aria-label="정답 선택">
             ${item.choices.map((word,index)=>`<button class="choice" data-choice="${index}"><span class="choice-letter">${letters[index]}</span><span class="choice-word">${escapeHtml(word)}</span><span></span></button>`).join('')}
@@ -156,16 +166,35 @@
       </div>`;
     app.querySelector('[data-home]').addEventListener('click', renderHome);
     app.querySelectorAll('[data-choice]').forEach(button => button.addEventListener('click', () => answer(item, mod, Number(button.dataset.choice))));
-    app.querySelector('[data-next]').addEventListener('click', () => { session.index++; renderQuestion(); });
+    app.querySelector('[data-next]').addEventListener('click', () => { session.index++; session.attempts = 0; renderQuestion(); });
   }
   function answer(item, mod, choiceIndex) {
+    if (app.querySelector('[data-next]').classList.contains('show')) return;
     const correct = item.choices[choiceIndex] === item.answer;
     const p = moduleProgress(mod.id);
     if (!p.seen.includes(item.id)) p.seen.push(item.id);
+    if (!correct && session.attempts === 0) {
+      session.attempts = 1;
+      if (!session.missedItems.some(entry => entry.module.id === mod.id && entry.item.id === item.id)) {
+        session.missedItems.push({ item, module: mod });
+      }
+      progress[mod.id] = p;
+      saveProgress();
+      const button = app.querySelector(`[data-choice="${choiceIndex}"]`);
+      button.disabled = true;
+      button.classList.add('wrong');
+      const feedback = app.querySelector('.feedback');
+      feedback.className = 'feedback show is-wrong';
+      feedback.innerHTML = '<strong>다시 한번 풀어보세요.</strong>문장의 단서를 다시 확인하고 다른 선택지를 골라보세요.';
+      app.querySelector('.score-note').textContent = '아직 정답은 공개되지 않았어요. 한 번 더 선택해 보세요.';
+      return;
+    }
     if (correct) {
       session.correct++;
       p.wrong = p.wrong.filter(id => id !== item.id);
-    } else if (!p.wrong.includes(item.id)) p.wrong.push(item.id);
+    } else if (!p.wrong.includes(item.id)) {
+      p.wrong.push(item.id);
+    }
     progress[mod.id] = p;
     saveProgress();
     app.querySelectorAll('[data-choice]').forEach((button,index) => {
@@ -176,8 +205,8 @@
     });
     const feedback = app.querySelector('.feedback');
     feedback.className = `feedback show ${correct ? 'is-correct' : 'is-wrong'}`;
-    feedback.innerHTML = `<strong>${correct ? '정답입니다.' : `아쉬워요. 정답은 ${escapeHtml(item.answer)}입니다.`}</strong>${escapeHtml(item.definition)}`;
-    app.querySelector('.score-note').textContent = correct ? '잘했어요. 다음 문제로 넘어가세요.' : '정답과 단서를 확인한 뒤 다음 문제로 넘어가세요.';
+    feedback.innerHTML = `<strong>${correct ? '정답입니다.' : `정답은 ${escapeHtml(item.answer)}입니다.`}</strong>${escapeHtml(item.definition)}`;
+    app.querySelector('.score-note').textContent = correct ? '잘했어요. 다음 문제로 넘어가세요.' : '정답과 뜻을 확인한 뒤 다음 문제로 넘어가세요.';
     app.querySelector('[data-next]').classList.add('show');
   }
   function renderResult() {
@@ -190,15 +219,18 @@
         <p class="eyebrow">${escapeHtml(session.title)} 완료</p>
         <h2>한 세트 끝!</h2>
         <div class="result-score">${score}<small> / ${total}</small></div>
-        <p>정답률 ${rate}% · 틀린 문제는 오답 복습에 모아두었습니다.</p>
+        <p>정답률 ${rate}% · 틀렸던 문제 ${session.missedItems.length}개</p>
         <div class="result-actions">
+          ${session.missedItems.length ? `<button class="secondary-button" data-missed-review>오답 ${session.missedItems.length}개만 다시 풀기</button>` : ''}
           <button class="primary-button" data-again>다시 풀기</button>
           <button class="secondary-button" data-home>문항 선택</button>
         </div>
       </section>`;
     app.querySelector('[data-home]').addEventListener('click', renderHome);
+    app.querySelector('[data-missed-review]')?.addEventListener('click', startMissedReview);
     app.querySelector('[data-again]').addEventListener('click', () => {
-      if (session.review) startReview();
+      if (session.reviewMode === 'wrong') startReview();
+      else if (session.reviewMode === 'session') startMissedReview();
       else if (session.module) startModule(session.module.id);
       else startAll();
     });

@@ -71,7 +71,7 @@ h1 { margin: 0; color: var(--navy); font-size: clamp(28px,4vw,42px); line-height
 .question-count { color: #8491a5; font: 600 12px 'DM Sans',sans-serif; }
 .question-card h2 { margin: 0 0 13px; color: var(--navy); font-size: 19px; letter-spacing: -.03em; }
 .stem { margin: 0; color: #1c2a40; font: 500 19px/1.58 'DM Sans','Noto Sans KR',sans-serif; }
-.blank { display: inline-block; min-width: 92px; color: var(--blue); letter-spacing: .07em; font-weight: 700; white-space: nowrap; }
+.blank { display: inline-block; min-width: 92px; color: var(--blue); letter-spacing: 0; font-weight: 700; white-space: nowrap; }
 .clue-box { margin-top: 13px; border-left: 3px solid var(--gold); padding: 9px 13px; background: #fff9e8; border-radius: 0 10px 10px 0; color: #5f512d; font-size: 13px; line-height: 1.5; }
 .clue-box strong { color: #876510; margin-right: 6px; }
 .choices { display: grid; gap: 7px; margin-top: 16px; }
