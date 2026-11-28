@@ -48,14 +48,14 @@
     if (/^\s+[a-z]+\b/i.test(afterBlank) && /\b(a|an|the|very|more|less)\s*$/i.test(beforeBlank)) return 'adjective';
     return wordClass(entry);
   }
-  function prepareItems(mod, items) {
+  function prepareItems(mod, items, wordPool = mod.words, strictSameClass = false) {
     return items.map(item => {
       const answerEntry = mod.words.find(w => w.word === item.answer);
       const targetClass = answerEntry ? answerClass(item, answerEntry) : null;
-      const pool = mod.words.filter(w => w.word !== item.answer);
+      const pool = wordPool.filter(w => w.word.toLowerCase() !== item.answer.toLowerCase());
       const sameClass = targetClass ? shuffle(pool.filter(w => wordClass(w) === targetClass)) : [];
       const otherClass = shuffle(pool.filter(w => !targetClass || wordClass(w) !== targetClass));
-      const distractors = [...sameClass, ...otherClass].slice(0, 4).map(w => w.word);
+      const distractors = (strictSameClass ? sameClass : [...sameClass, ...otherClass]).slice(0, 4).map(w => w.word);
       return { ...item, choices: shuffle([item.answer, ...distractors]) };
     });
   }
@@ -113,7 +113,8 @@
     renderQuestion();
   }
   function startAll() {
-    const items = modules.flatMap(mod => prepareItems(mod, mod.items).map(item => ({...item, module:mod})));
+    const allWords = [...new Map(modules.flatMap(mod => mod.words).map(entry => [entry.word.toLowerCase(), entry])).values()];
+    const items = modules.flatMap(mod => prepareItems(mod, mod.items, allWords, true).map(item => ({...item, module:mod})));
     session = { title: '전체 문항', module: null, items: shuffle(items), index: 0, correct: 0, review: false };
     renderQuestion();
   }
