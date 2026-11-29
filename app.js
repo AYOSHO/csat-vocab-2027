@@ -5,6 +5,7 @@
   const letters = ['①', '②', '③', '④', '⑤'];
   let progress = readProgress();
   let session = null;
+  const audioPlayer = new Audio();
 
   function readProgress() {
     try { return JSON.parse(localStorage.getItem(storeKey)) || {}; }
@@ -62,11 +63,27 @@
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
+  function audioSlug(value) {
+    return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+  function wordAudioUrl(word) { return `audio/words/${audioSlug(word)}.mp3`; }
+  function sentenceAudioUrl(item) { return `audio/sentences/${item.id}.mp3`; }
+  app.addEventListener('click', event => {
+    const button = event.target.closest('[data-audio-src]');
+    if (!button) return;
+    const status = app.querySelector('[data-audio-status]');
+    status.textContent = '';
+    audioPlayer.src = button.dataset.audioSrc;
+    audioPlayer.play().catch(error => {
+      if (error.name !== 'AbortError') status.textContent = '음원을 재생하지 못했습니다. 다시 눌러주세요.';
+    });
+  });
   function progressFor(mod) {
     const p = moduleProgress(mod.id);
     return Math.min(100, Math.round((new Set(p.seen).size / mod.count) * 100));
   }
   function renderHome() {
+    audioPlayer.pause();
     session = null;
     const totalQuestions = modules.reduce((n, m) => n + m.count, 0);
     const done = modules.reduce((n, m) => n + new Set(moduleProgress(m.id).seen).size, 0);
@@ -140,6 +157,7 @@
   }
   function currentModule(item) { return item.module || session.module; }
   function renderQuestion() {
+    audioPlayer.pause();
     if (!session || session.index >= session.items.length) return renderResult();
     const item = session.items[session.index];
     const mod = currentModule(item);
@@ -158,9 +176,10 @@
           <p class="stem">${escapeHtml(item.stem).replace(/_{4,}/g, '<span class="blank">_______________</span>')}</p>
           <div class="clue-box"><strong>뜻 단서</strong>${escapeHtml(item.clue)}</div>
           <div class="choices" role="group" aria-label="정답 선택">
-            ${item.choices.map((word,index)=>`<button class="choice" data-choice="${index}"><span class="choice-letter">${letters[index]}</span><span class="choice-word">${escapeHtml(word)}</span><span></span></button>`).join('')}
+            ${item.choices.map((word,index)=>`<div class="choice-row"><button class="choice" data-choice="${index}"><span class="choice-letter">${letters[index]}</span><span class="choice-word">${escapeHtml(word)}</span><span></span></button><button class="audio-button" data-audio-src="${wordAudioUrl(word)}" aria-label="${escapeHtml(word)} 발음 듣기" title="발음 듣기"><span class="audio-icon" aria-hidden="true">🔊</span></button></div>`).join('')}
           </div>
           <div class="feedback" role="status"></div>
+          <div class="audio-status" role="status" data-audio-status></div>
           <div class="question-footer"><span class="score-note">선택지를 누르면 정답과 뜻을 확인할 수 있어요.</span><button class="primary-button next-button" data-next>다음 문제 <span aria-hidden="true">→</span></button></div>
         </section>
       </div>`;
@@ -205,7 +224,7 @@
     });
     const feedback = app.querySelector('.feedback');
     feedback.className = `feedback show ${correct ? 'is-correct' : 'is-wrong'}`;
-    feedback.innerHTML = `<strong>${correct ? '정답입니다.' : `정답은 ${escapeHtml(item.answer)}입니다.`}</strong>${escapeHtml(item.definition)}`;
+    feedback.innerHTML = `<strong>${correct ? '정답입니다.' : `정답은 ${escapeHtml(item.answer)}입니다.`}</strong>${escapeHtml(item.definition)}<button class="audio-button sentence-audio" data-audio-src="${sentenceAudioUrl(item)}" aria-label="예문 문장 듣기">예문 듣기 <span class="audio-icon" aria-hidden="true">🔊</span></button>`;
     app.querySelector('.score-note').textContent = correct ? '잘했어요. 다음 문제로 넘어가세요.' : '정답과 뜻을 확인한 뒤 다음 문제로 넘어가세요.';
     app.querySelector('[data-next]').classList.add('show');
   }
